@@ -35,7 +35,7 @@ def read(p):
     with open(p,"rb") as f:
         magic,v,total=struct.unpack("<4sII",f.read(12));assert (magic,v,total)==(b"glTF",2,Path(p).stat().st_size)
         n,t=struct.unpack("<I4s",f.read(8));assert t==b"JSON";d=json.loads(f.read(n))
-        n,t=struct.unpack("<I4s",f.read(8));assert t==b"BIN\\0";b=bytearray(f.read(n))
+        n,t=struct.unpack("<I4s",f.read(8));assert t==b"BIN\0";b=bytearray(f.read(n))
     return d,b
 def refine():
     assert sha("private-input.glb")==EXPECTED
@@ -45,7 +45,7 @@ def refine():
         assert "sparse" not in x and v.get("buffer",0)==0
         return np.ndarray((x["count"],k),dtype=dt,buffer=b,offset=v.get("byteOffset",0)+x.get("byteOffset",0),strides=(v.get("byteStride",k*dt.itemsize),dt.itemsize)).copy()
     def add_color(c):
-        c=np.ascontiguousarray(c,dtype="<f4");b.extend(b"\\0"*((-len(b))%4));off=len(b);b.extend(c.tobytes());d["bufferViews"].append(dict(buffer=0,byteOffset=off,byteLength=c.nbytes,target=34962));d["accessors"].append(dict(bufferView=len(d["bufferViews"])-1,componentType=5126,count=len(c),type="VEC4"));return len(d["accessors"])-1
+        c=np.ascontiguousarray(c,dtype="<f4");b.extend(b"\0"*((-len(b))%4));off=len(b);b.extend(c.tobytes());d["bufferViews"].append(dict(buffer=0,byteOffset=off,byteLength=c.nbytes,target=34962));d["accessors"].append(dict(bufferView=len(d["bufferViews"])-1,componentType=5126,count=len(c),type="VEC4"));return len(d["accessors"])-1
     edits=[]
     for n in d["nodes"]:
         name=n.get("name","")
@@ -80,10 +80,10 @@ def refine():
         if ch["target"]["path"]=="rotation":assert np.max(abs(np.linalg.norm(acc(a["samplers"][ch["sampler"]]["output"]),axis=1)-1))<1e-4
     assert not any("sword" in n.get("name","").lower() or "blade" in n.get("name","").lower() for n in d["nodes"] if n.get("name","").startswith(("LASER |","OPTICAL |","CHARGE |","LOTUS |","RUYI |")))
     d["extras"]["refinement"]="Axial vertex-color gradients, five independently tuned optical shells, restrained palette. Art acceptance pending."
-    b.extend(b"\\0"*((-len(b))%4));d["buffers"][0]["byteLength"]=len(b);j=json.dumps(d,separators=(",",":"),ensure_ascii=False).encode();j+=b" "*((-len(j))%4)
+    b.extend(b"\0"*((-len(b))%4));d["buffers"][0]["byteLength"]=len(b);j=json.dumps(d,separators=(",",":"),ensure_ascii=False).encode();j+=b" "*((-len(j))%4)
     folder=Path("private-output");folder.mkdir(exist_ok=True);out=folder/"Hidden_Abyss_JiuXiao_Requiem_refined.glb"
     with out.open("wb") as f:
-        f.write(struct.pack("<4sII",b"glTF",2,12+8+len(j)+8+len(b)));f.write(struct.pack("<I4s",len(j),b"JSON"));f.write(j);f.write(struct.pack("<I4s",len(b),b"BIN\\0"));f.write(b)
+        f.write(struct.pack("<4sII",b"glTF",2,12+8+len(j)+8+len(b)));f.write(struct.pack("<I4s",len(j),b"JSON"));f.write(j);f.write(struct.pack("<I4s",len(b),b"BIN\0"));f.write(b)
     dd,bb=read(out);assert len(dd["animations"][0]["channels"])==len(a["channels"]) and bytes(bb[:len(orig)])==orig
     (folder/"audit.json").write_text(json.dumps({"status":"NUMERICAL_CANDIDATE_NOT_ART_ACCEPTED","source_sha256":EXPECTED,"output_sha256":sha(out),"animation_channels":len(a["channels"]),"beam_shells":edits,"original_binary_preserved":True,"limitations":["Vertex colors modulate base color, not emissive texture in standard glTF","No independent art acceptance or collision check"]},indent=2))
     print("GLB refinement and binary round-trip verified.")
