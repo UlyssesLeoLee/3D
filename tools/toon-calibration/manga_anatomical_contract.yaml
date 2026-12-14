@@ -1,0 +1,82 @@
+schema_version: "1.1"
+project: Duche_Nemesis
+method: AER_SCVR_Anatomical_Surface_Groom_Cloth_Manga_LookDev
+reference: User_supplied_V981_excerpt_and_M12_M18
+status: DIAGNOSTIC_ONLY
+art_direction:
+  - Japanese manga deformation, graphic expressive adult face
+  - Warm peach skin and selective comic contours
+  - Orthographic volume first, semantic parts second, pose last
+  - Flat full-length platform winter shoes, no high heels
+  - No photoreal pores, realistic skin scattering or dense fine hair
+checkpoints:
+  source: V033_ClothFlatSole_Diagnostic.glb
+  source_sha256: b88bbaf7077e5524683c1835d8dea8c26d15e2520f41a963006983d3386ae87a
+  local_candidate: V034_MangaLookDev_Diagnostic.glb
+  candidate_sha256: 7d08913ee813cd44c1a01afc9770ce3d522de5e1e7ea279735873ef927799b8f
+  preserve_source: true
+  candidate_is_not_accepted_art: true
+  privacy: do_not_commit_private_GLB_or_reference
+methods:
+  M12:
+    name: Anatomical_Feature_Ring_Modeling
+    target: [clavicle, ribcage, shoulder, waist, pelvis, hip, limb_junctions]
+    implementation_status: existing_body_sections_measured_only
+    gate: approved_neutral_multiview_and_anatomical_connectivity
+  M13:
+    name: Anatomical_Surface_Flow
+    target: coherent_edge_loops_and_curvature_across_junctions
+    implementation_status: section_diagnostic_only
+    gate: independently_reviewed_surface_flow_and_deformation
+  M14:
+    name: Hierarchical_Manga_Groom
+    target: scalp_roots_then_guides_then_sculptural_locks_then_selective_graphic_accents
+    implementation_status: 24_existing_locks_with_35_sample_guides_and_directional_UV
+    gate: root_attachment_and_collision_and_reference_silhouette
+  M15:
+    name: Eyelid_Origin_Graphic_Lashes
+    target: attached_tapered_lashes_and_upper_eyelid_ink
+    implementation_status: six_tapers_from_existing_upper_lash_ribbons
+    gate: actual_eyelid_contact_and_blink
+  M16:
+    name: Pattern_Based_Cloth_Simulation
+    target: independent_cut_patterns_seams_rest_lengths_gravity_bending_collision
+    implementation_status: inherited_V033_static_cloth_and_new_directional_UV
+    gate: sewn_pattern_reconstruction_and_animated_self_collision
+  M17:
+    name: Multilayer_Graphic_Skin_LookDev
+    target: hand_designed_albedo_blush_graphic_lips_normal_editing_cel_shadow_highlights
+    implementation_status: embedded_1024px_face_atlas_and_front_normal_editing
+    exclusions: [photographic_skin, realistic_SSS, pores, microdetail]
+    gate: reference_expression_and_consistent_profiles
+  M18:
+    name: Feature_Preserving_Subdivision
+    target: local_subdivision_with_pinned_feature_vertices_and_skinning_weight_interpolation
+    implementation_status: 24_hair_meshes_subdivided_with_orientation_gate
+    gate: protected_anatomical_features_and_independent_reference
+rendering:
+  layers: [albedo, depth, normal, material_id, cel_lighting, outline]
+  outline: Sobel_depth_normal_and_bidirectional_RGB_shift
+  policy: strong_outer_contour_selective_internal_edges_weak_fur_and_gold_edges
+  implementation_status: local_software_rasterizer
+  native_Bevy_adapter: NOT_IMPLEMENTED
+  prohibit_generated_viewer_mockups_as_actual_GLTF_evidence: true
+acceptance:
+  current: NOT_PASSED
+  local_metrics:
+    triangles: 230320
+    degenerate_triangles: 0
+    joints: 219
+    embedded_images: 3
+    sampled_minimum_face_jacobian: 0.70219528148213
+    face_orientation_reversals: 0
+    weight_sum_max_abs_error: 2.384185791015625e-7
+    actual_render_views: 7
+  independent_reference: MISSING_APPROVED_ORTHOGRAPHIC_VIEWS
+  forbid_pose_before_neutral_acceptance: true
+  S11_S12_S13: NOT_PASSED
+production:
+  existing_private_runner_authorization: BLOCKED_OR_UNVERIFIED
+  actual_execution: LOCAL
+  next_order: [anatomical_ring_retopology, surface_flow, expressive_face_rebuild, groom_root_validation, sewn_cloth_patterns, contact_audit, neutral_acceptance, pose, native_toon_and_LOD]
+  note: The V981 excerpt is incomplete; this is an independent manga adaptation, not exact V981 reproduction.
