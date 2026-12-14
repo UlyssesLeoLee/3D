@@ -59,7 +59,9 @@ rendering:
   outline: Sobel_depth_normal_and_bidirectional_RGB_shift
   policy: strong_outer_contour_selective_internal_edges_weak_fur_and_gold_edges
   implementation_status: local_software_rasterizer
-  native_Bevy_adapter: NOT_IMPLEMENTED
+  native_Bevy_adapter: OPTIONAL_WAIVED_BY_USER
+  aaa_art_quality: REQUIRED
+  required_evidence: [actual_GLB_multiview_renders, independent_art_review, verified_geometry_and_contact, texture_and_outline_quality]
   prohibit_generated_viewer_mockups_as_actual_GLTF_evidence: true
 acceptance:
   current: NOT_PASSED
@@ -78,5 +80,19 @@ acceptance:
 production:
   existing_private_runner_authorization: BLOCKED_OR_UNVERIFIED
   actual_execution: LOCAL
-  next_order: [anatomical_ring_retopology, surface_flow, expressive_face_rebuild, groom_root_validation, sewn_cloth_patterns, contact_audit, neutral_acceptance, pose, native_toon_and_LOD]
+  next_order: [anatomical_ring_retopology, surface_flow, expressive_face_rebuild, groom_root_validation, sewn_cloth_patterns, contact_audit, neutral_acceptance, pose, renderer_independent_toon_and_LOD]
   note: The V981 excerpt is incomplete; this is an independent manga adaptation, not exact V981 reproduction.
+
+V039_diagnostic_update:
+  source: V037_via_V038
+  candidate_sha256: 65eb2fd98c058aebb27929acb7145bb0c3c62bcd6f50e54a78fe1fd62ab0eddd
+  execution: LOCAL
+  active_triangles: 238488
+  degenerate_triangles: 0
+  joints: 219
+  rendered_views: 8
+  hair_reconstruction: 24_swept_locks
+  upper_lid: front_aperture_derived_surface_patches
+  first_lid_candidate: REJECT_VISUAL
+  current_art_acceptance: NOT_PASSED
+  remaining: [independent_face_shape_reconstruction, natural_hair_volume, eyelid_contact_and_blink, approved_orthographic_reference, costume_and_pose_quality, final_LOD]
