@@ -1,0 +1,23 @@
+name: Orthographic volume-first diagnostic
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/orthographic-volume/**'
+      - '.github/workflows/orthographic-volume.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 scipy==1.15.3 scikit-image==0.25.2 trimesh==4.7.4 opencv-python-headless==4.12.0.88
+      - run: python tools/orthographic-volume/test_volume.py

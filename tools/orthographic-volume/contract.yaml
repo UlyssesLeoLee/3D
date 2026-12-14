@@ -1,0 +1,70 @@
+schema_version: "1.0"
+project: Duche_Nemesis
+method: Orthographic_Volume_First_AER
+derived_from: User_supplied_Hidden_Abyss_V123_method
+status: DIAGNOSTIC_IMPLEMENTATION
+baseline:
+  character: V025_NeutralCharacter_Diagnostic
+  vehicle: V025_OrthographicVehicle_Diagnostic
+  preserve_source: true
+  pose_locked: canonical_bind_space
+  forbid_pose_fitting_before_neutral_acceptance: true
+principles:
+  - Define approved orthographic envelopes before fitting geometry.
+  - Front, side, rear and component-specific top constraints are independent; never average away a failed view.
+  - Distinguish visible foreground, visible background, occlusion, and inferred design regions.
+  - A visual hull is the maximal silhouette-consistent volume, not the uniquely correct 3D shape.
+  - Reconstruct the complete envelope before splitting parts.
+  - Rebuild internal supports from the approved shell without changing protected anatomical joints or vehicle mounting dimensions.
+  - Preserve independent components and reversible replacements.
+stages:
+  S01_annotation:
+    outputs: [visible_foreground, visible_background, occlusion_mask, inferred_design_mask, semantic_layers, descriptions, camera_manifest]
+    gate: reviewed_orthographic_reference_and_shared_scale
+  S02_visual_hull:
+    method: intersect_orthographic_silhouette_extrusions
+    gate: each_visible_view_coverage_at_least_0.99
+    note: current diagnostic module consumes complete binary design masks; unknown regions need a separate reviewed constraint implementation
+  S03_continuous_volume:
+    methods: [superellipse_section_loft, B_spline_loft_planned, NURBS_planned]
+    gate: each_fit_view_iou_at_least_0.95
+    independent_gate: fresh_top_or_other_nonredundant_view
+    no_holdout_retuning: true
+  S04_segmentation:
+    gate: continuous_envelope_accepted
+    vehicle: [roof, pillars, glass, hood, lower_body, fenders, wheel_arches, doors]
+    character: [head, eye_regions, hair_volumes, garment_panels, plush_edges, cape, boots]
+    preserve: [shared_boundaries, attachment_frames, semantic_identity]
+  S05_internal_support:
+    vehicle: preserve_wheel_centers_and_mounting_interfaces
+    character: preserve_joint_hierarchy_and_bind_space
+    garment: derive_contact_shell_from_neutral_body_with_clearance
+    forbid: forcing_new_external_design_to_match_incorrect_old_support
+  S06_assembly:
+    gate: contact_and_self_intersection_validation
+    outputs: [component_glbs, neutral_assembly_glb, replacement_manifest, collision_audit]
+  S07_acceptance:
+    gate: all_geometry_reference_visual_and_engine_gates
+    allow_pose_only_after: neutral_acceptance
+  S08_pose:
+    methods: [IK, joint_limits, corrective_shapes, cloth_collision]
+    scene_camera: fit_after_pose
+AER:
+  fit_views: [front, side]
+  holdout: independent_nonredundant_view
+  freeze_candidate_selection_before_holdout: true
+  preserve_rejected_candidates: true
+  reject_instead_of_lowering_gates: true
+  current_experiment: self_projection_of_V025_vehicle_cabin_only
+  not_original_art_fidelity: true
+quality:
+  per_view_iou_min: 0.95
+  per_view_missing_max: 0.02
+  watertight_envelope: required
+  degenerate_faces: 0
+  self_intersection_proof: required_but_not_implemented
+  native_visual_acceptance: required_but_not_implemented
+  release_status: NOT_PASSED
+privacy:
+  private_assets_in_public_repo: prohibited
+  synthetic_ci_only_until_authorized_production_transport: true
