@@ -1,0 +1,106 @@
+name: AER evidence-driven GLB calibration
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/toon-calibration/aer*'
+      - '.github/workflows/aer-calibration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: aer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      ready: ${{ steps.ready.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6 pillow==11.3.0 numba==0.61.2
+      - name: Run actual AER method selection and holdout on synthetic GLB
+        run: |
+          python tools/toon-calibration/aer.py fixture.glb fixture.json fixture.png fixture-output --fixture
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          a=json.loads(Path('fixture-output/aer_audit.json').read_text())
+          print(a['status'],a.get('holdout'))
+          assert a['status']=='NUMERICAL_DIAGNOSTIC_ONLY'
+          assert a['holdout']['evaluations']==1 and a['holdout']['pass_gate']
+          assert a['art_acceptance']=='NOT_PASSED'
+          PY
+          python tools/toon-calibration/render.py fixture.glb fixture-output/AER_numerical_candidate.glb fixture-output/preview --fixture
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-AER-only
+          path: fixture-output/
+          retention-days: 3
+      - name: Check private input readiness
+        id: ready
+        env:
+          AUTH: ${{ secrets.TOON_DRIVE_AUTHORIZED_USER_JSON }}
+          SOURCE: ${{ secrets.TOON_SOURCE_FILE_ID }}
+          OUTPUT: ${{ secrets.TOON_OUTPUT_FOLDER_ID }}
+          REFERENCE: ${{ secrets.TOON_REFERENCE_FILE_ID }}
+          ANCHORS: ${{ secrets.TOON_ANCHOR_MANIFEST_FILE_ID }}
+        run: |
+          if [[ -n "$AUTH" && -n "$SOURCE" && -n "$OUTPUT" && -n "$REFERENCE" && -n "$ANCHORS" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::REAL AER blocked: private Drive and reviewed reference inputs required."
+            echo "Real GLB AER: BLOCKED. Synthetic success does not establish likeness." >> "$GITHUB_STEP_SUMMARY"
+          fi
+  production:
+    needs: synthetic
+    if: needs.synthetic.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r tools/toon-calibration/requirements.txt
+      - name: Recover exact private model and reviewed reference
+        env:
+          TOON_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.TOON_DRIVE_AUTHORIZED_USER_JSON }}
+          TOON_SOURCE_FILE_ID: ${{ secrets.TOON_SOURCE_FILE_ID }}
+          TOON_REFERENCE_FILE_ID: ${{ secrets.TOON_REFERENCE_FILE_ID }}
+          TOON_ANCHOR_MANIFEST_FILE_ID: ${{ secrets.TOON_ANCHOR_MANIFEST_FILE_ID }}
+        run: |
+          python tools/toon-calibration/drive_transfer.py fetch private-input.glb
+          python tools/toon-calibration/aer_transfer.py fetch
+      - name: Run numerical AER and render diagnostic result
+        run: |
+          python tools/toon-calibration/aer.py private-input.glb anchors.json reference.png private-output
+          if [[ -f private-output/AER_numerical_candidate.glb ]]; then
+            python tools/toon-calibration/render.py private-input.glb private-output/AER_numerical_candidate.glb private-output/preview
+          elif [[ -f private-output/AER_rejected_holdout.glb ]]; then
+            python tools/toon-calibration/render.py private-input.glb private-output/AER_rejected_holdout.glb private-output/preview
+          fi
+          if [[ -d private-output/preview ]]; then
+            (cd private-output && zip -q -r render-review.zip preview)
+          fi
+      - name: Preserve private evidence including rejected candidate
+        if: always()
+        env:
+          TOON_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.TOON_DRIVE_AUTHORIZED_USER_JSON }}
+          TOON_OUTPUT_FOLDER_ID: ${{ secrets.TOON_OUTPUT_FOLDER_ID }}
+        run: |
+          if [[ -f private-output/aer_audit.json ]]; then
+            python tools/toon-calibration/aer_transfer.py publish private-output
+          fi
+      - name: Cleanup
+        if: always()
+        run: rm -rf private-input.glb private-output reference.png anchors.json
