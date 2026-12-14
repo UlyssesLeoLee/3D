@@ -1,0 +1,45 @@
+name: Private Requiem direction diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [hidden-abyss/requiem-ci]
+    paths:
+      - '.github/workflows/requiem-direction.yml'
+      - 'tools/hidden-abyss/**'
+permissions:
+  contents: read
+jobs:
+  direction:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TOON_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.TOON_DRIVE_AUTHORIZED_USER_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify private input authorization
+        run: |
+          test -n "$TOON_DRIVE_AUTHORIZED_USER_JSON" || { echo "::error::Private Drive credential unavailable"; exit 1; }
+      - name: Install numerical and rendering dependencies
+        run: |
+          python -m pip install numpy scipy google-api-python-client google-auth
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Fetch hash-pinned private GLB
+        run: python tools/hidden-abyss/refine.py fetch
+      - name: Refine optical materials
+        run: python tools/hidden-abyss/refine.py refine
+      - name: Refine poses and timing
+        run: python tools/hidden-abyss/direction_ci.py
+      - name: Render five exact-time GLB snapshots
+        run: |
+          for f in private-snapshots/*.glb; do
+            blender -b --python-exit-code 1 --python tools/hidden-abyss/render_ci.py -- "$f" "private-output/$(basename "$f" .glb).png"
+          done
+      - name: Publish diagnostic GLB and screenshots to private Drive
+        run: python tools/hidden-abyss/refine.py publish
+      - name: Remove private assets
+        if: always()
+        run: rm -rf private-input.glb private-output private-snapshots private-parent.txt
