@@ -1,0 +1,5 @@
+numpy==2.2.6
+pillow==11.3.0
+numba==0.61.2
+google-api-python-client==2.182.0
+google-auth==2.40.3
