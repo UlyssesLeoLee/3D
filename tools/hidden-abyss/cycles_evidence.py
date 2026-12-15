@@ -1,6 +1,8 @@
 """Blender-only read-only native Cycles evidence. Never export a round-tripped GLB."""
 import bpy,math,sys,json
 from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from spherical_grid import grid, direction
 from mathutils import Vector
 def light(name,loc,power,size,target):
     data=bpy.data.lights.new(name,"AREA");data.energy=power;data.shape="DISK";data.size=size
@@ -54,15 +56,14 @@ def main():
         if hasattr(layer,attr):setattr(layer,attr,True)
     scene.render.resolution_percentage=100;scene.render.film_transparent=False
     def camera_at(az,el):
-        a,e=math.radians(az),math.radians(el);d=Vector((math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)))
+        d=Vector(direction(az,el))
         camera.location=center+radius*4*d
         camera.rotation_euler=(-d).to_track_quat("-Z","Y").to_euler()
     def render(name,size,fmt="PNG"):
         scene.render.resolution_x=size;scene.render.resolution_y=size
         scene.render.image_settings.file_format=fmt
         scene.render.filepath=str(out/name);bpy.ops.render.render(write_still=True)
-    views=[(0,0)] if fixture else [(a,0) for a in range(0,360,15)]+[(0,90),(0,-90)]
-    if not fixture and len(args)>3 and args[3]=="266":views=[(a,e) for e in range(-75,76,15) for a in range(0,360,15)]+[(0,90),(0,-90)]
+    views=[(0,0)] if fixture else grid(int(args[3]) if len(args)>3 else 26)
     for i,(a,e) in enumerate(views):
         camera_at(a,e);render(f"view_{i:03d}.png",64 if fixture else 512)
     camera_at(0,0)
