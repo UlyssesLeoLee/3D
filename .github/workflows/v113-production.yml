@@ -1,0 +1,101 @@
+name: V113 isolated production stages
+on:
+  push:
+    paths:
+      - 'tools/hidden-abyss/split_private_input.py'
+      - 'tools/hidden-abyss/pbr_refine.py'
+      - 'tools/hidden-abyss/cycles_evidence.py'
+      - 'tools/hidden-abyss/spherical_grid.py'
+      - 'tools/hidden-abyss/install_blender.sh'
+      - 'tools/hidden-abyss/release_gate.py'
+      - 'tools/hidden-abyss/production_summary.py'
+      - '.github/workflows/v113-production.yml'
+  workflow_dispatch:
+    inputs:
+      production:
+        type: boolean
+        default: false
+        description: 'Owner-only private diagnostics; main only'
+      views:
+        type: choice
+        options: ['26', '266']
+        default: '26'
+permissions:
+  contents: read
+jobs:
+  algorithm-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/hidden-abyss/requirements.txt -r tools/hidden-abyss/assembly-requirements.txt google-api-python-client==2.182.0 google-auth==2.40.3
+      - run: python tools/hidden-abyss/spherical_grid.py
+      - run: python tools/hidden-abyss/split_private_input.py fixture
+      - run: python tools/hidden-abyss/relief_sculpt.py fixture
+      - run: python tools/hidden-abyss/pbr_refine.py fixture
+  cycles-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tools/hidden-abyss/install_blender.sh
+      - run: blender -b --python-exit-code 1 --python tools/hidden-abyss/cycles_evidence.py -- fixture fixture-render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v113-synthetic-cycles-evidence
+          path: fixture-render/
+          retention-days: 3
+  private-production:
+    if: github.event_name == 'workflow_dispatch' && inputs.production && github.ref == 'refs/heads/main'
+    needs: [algorithm-fixture, cycles-fixture]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/hidden-abyss/requirements.txt -r tools/hidden-abyss/assembly-requirements.txt google-api-python-client==2.182.0 google-auth==2.40.3
+      - run: bash tools/hidden-abyss/install_blender.sh
+      - name: Verify and recover owner-only split input
+        env:
+          HA_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.HA_DRIVE_AUTHORIZED_USER_JSON }}
+          HA_INPUT_FOLDER_ID: ${{ secrets.HA_INPUT_FOLDER_ID }}
+          HA_INPUT_SHA256: ${{ secrets.HA_INPUT_SHA256 }}
+          HA_INPUT_MANIFEST_SHA256: ${{ secrets.HA_INPUT_MANIFEST_SHA256 }}
+          HA_OUTPUT_FOLDER_ID: ${{ secrets.HA_OUTPUT_FOLDER_ID }}
+        run: python tools/hidden-abyss/split_private_input.py fetch private-input
+      - name: Locked geometric relief
+        run: python tools/hidden-abyss/relief_sculpt.py run private-input private-output
+      - name: Independent coating refinement
+        run: |
+          source=private-input/source.glb
+          if test -f private-output/Say_V112_Relief_DIAGNOSTIC.glb; then source=private-output/Say_V112_Relief_DIAGNOSTIC.glb; fi
+          python tools/hidden-abyss/pbr_refine.py run private-input "$source" private-output
+      - name: Native inspection
+        env:
+          INSPECTION_VIEWS: ${{ inputs.views }}
+        run: |
+          source=private-input/source.glb
+          if test -f private-output/Say_V112_Relief_DIAGNOSTIC.glb; then source=private-output/Say_V112_Relief_DIAGNOSTIC.glb; fi
+          if test -f private-output/Say_V113_Surface_DIAGNOSTIC.glb; then source=private-output/Say_V113_Surface_DIAGNOSTIC.glb; fi
+          blender -b --python-exit-code 1 --python tools/hidden-abyss/cycles_evidence.py -- production private-output "$source" "$INSPECTION_VIEWS"
+      - run: python tools/hidden-abyss/production_summary.py private-output
+      - name: Independent release gate (diagnostics remain private)
+        run: python tools/hidden-abyss/release_gate.py private-output
+      - name: Owner-only diagnostic publication
+        env:
+          HA_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.HA_DRIVE_AUTHORIZED_USER_JSON }}
+          HA_OUTPUT_FOLDER_ID: ${{ secrets.HA_OUTPUT_FOLDER_ID }}
+        run: python tools/hidden-abyss/private_transfer.py publish private-output
+      - if: always()
+        run: rm -rf private-input private-output
