@@ -37,7 +37,7 @@ def fetch(api,root):
 def publish(api,root):
     parent=os.environ["HA_OUTPUT_FOLDER_ID"];private(api,parent,True)
     run=os.environ.get("GITHUB_RUN_ID","local")+"-"+os.environ.get("GITHUB_RUN_ATTEMPT","1")
-    files=sorted(x for x in root.iterdir() if x.is_file() and x.suffix in {".glb",".png",".json"})
+    files=sorted(x for x in root.iterdir() if x.is_file() and x.suffix in {".glb",".png",".json",".exr"})
     if not any(x.name=="report.json" for x in files):raise ValueError("no report")
     for p in files:
         r=api.files().create(body={"name":run+"_"+p.name,"parents":[parent]},media_body=MediaFileUpload(str(p),resumable=True),fields="id").execute()
