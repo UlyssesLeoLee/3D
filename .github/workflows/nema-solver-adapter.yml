@@ -1,0 +1,39 @@
+name: NEMA solver adapter diagnostics
+on:
+  push:
+    paths: ['tools/hidden-abyss/**', '.github/workflows/nema-solver-adapter.yml']
+  pull_request:
+    paths: ['tools/hidden-abyss/**', '.github/workflows/nema-solver-adapter.yml']
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cargo test --manifest-path tools/hidden-abyss/nema_solver/Cargo.toml
+      - run: cargo build --release --manifest-path tools/hidden-abyss/nema_solver/Cargo.toml
+      - run: python -m pip install -r tools/hidden-abyss/requirements.txt
+      - run: |
+          export NEMA_SOLVER="$PWD/tools/hidden-abyss/nema_solver/target/release/ariadne_math_bridge"
+          python tools/hidden-abyss/test_nema_refine.py
+          python tools/hidden-abyss/refine.py fixture fixture-input
+          python tools/hidden-abyss/nema_refine.py fixture-input/contract.json nema-output --solver "$NEMA_SOLVER"
+          python -c "import json; r=json.load(open('nema-output/report.json')); c=r['components'][0]; assert r['fixture'] and c['fixed_vertices']>0 and c['iterations'] and any('solver' in i for i in c['iterations']) and not c['assembly_accepted']"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nema-synthetic-diagnostics
+          path: nema-output/
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nema-rust-linux-binary
+          path: tools/hidden-abyss/nema_solver/target/release/ariadne_math_bridge
+          retention-days: 3
