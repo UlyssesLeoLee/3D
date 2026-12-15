@@ -31,3 +31,9 @@ jobs:
           name: nema-synthetic-diagnostics
           path: nema-output/
           retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nema-rust-linux-binary
+          path: tools/hidden-abyss/nema_solver/target/release/ariadne_math_bridge
+          retention-days: 3
