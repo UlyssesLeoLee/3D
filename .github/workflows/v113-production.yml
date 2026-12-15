@@ -5,6 +5,8 @@ on:
       - 'tools/hidden-abyss/split_private_input.py'
       - 'tools/hidden-abyss/pbr_refine.py'
       - 'tools/hidden-abyss/cycles_evidence.py'
+      - 'tools/hidden-abyss/install_blender.sh'
+      - 'tools/hidden-abyss/release_gate.py'
       - 'tools/hidden-abyss/production_summary.py'
       - '.github/workflows/v113-production.yml'
   workflow_dispatch:
@@ -12,7 +14,7 @@ on:
       production:
         type: boolean
         default: false
-        description: 'Owner-only private production; main only'
+        description: 'Owner-only private diagnostics; main only'
       views:
         type: choice
         options: ['26', '266']
@@ -41,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: bash tools/hidden-abyss/install_blender.sh
       - run: blender -b --python-exit-code 1 --python tools/hidden-abyss/cycles_evidence.py -- fixture fixture-render
       - uses: actions/upload-artifact@v4
         with:
@@ -61,7 +63,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r tools/hidden-abyss/requirements.txt -r tools/hidden-abyss/assembly-requirements.txt google-api-python-client==2.182.0 google-auth==2.40.3
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: bash tools/hidden-abyss/install_blender.sh
       - name: Verify and recover owner-only split input
         env:
           HA_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.HA_DRIVE_AUTHORIZED_USER_JSON }}
@@ -86,6 +88,8 @@ jobs:
           if test -f private-output/Say_V113_Surface_DIAGNOSTIC.glb; then source=private-output/Say_V113_Surface_DIAGNOSTIC.glb; fi
           blender -b --python-exit-code 1 --python tools/hidden-abyss/cycles_evidence.py -- production private-output "$source" "$INSPECTION_VIEWS"
       - run: python tools/hidden-abyss/production_summary.py private-output
+      - name: Independent release gate (diagnostics remain private)
+        run: python tools/hidden-abyss/release_gate.py private-output
       - name: Owner-only diagnostic publication
         env:
           HA_DRIVE_AUTHORIZED_USER_JSON: ${{ secrets.HA_DRIVE_AUTHORIZED_USER_JSON }}

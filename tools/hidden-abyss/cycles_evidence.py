@@ -9,6 +9,7 @@ def main():
     args=sys.argv[sys.argv.index("--")+1:];mode=args[0];out=Path(args[1]);out.mkdir(parents=True,exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
+    if bpy.app.version[:3] != (4,5,3):raise RuntimeError("Expected pinned Blender 4.5.3")
     fixture=mode=="fixture"
     if fixture:
         bpy.ops.mesh.primitive_cube_add(size=2)
