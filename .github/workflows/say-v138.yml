@@ -1,0 +1,37 @@
+name: Say V138 reconstruction
+on:
+  push:
+    branches: ['say/v138-depth-reconstruction']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Python sources
+        run: python -m compileall -q say/v138
+      - name: Install Blender and OpenCV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          pip install opencv-python-headless numpy
+      - name: Verify Blender runtime
+        run: blender -b --factory-startup --python-expr "import bpy; print(bpy.app.version_string)"
+      - name: Acquire private production inputs
+        env:
+          INPUT_URL: ${{ secrets.SAY_V137_INPUT_URL }}
+        run: |
+          if [ -z "$INPUT_URL" ]; then
+            echo "::error::Missing private SAY_V137_INPUT_URL (verified GLB)"
+            exit 1
+          fi
+          mkdir -p private
+          curl --fail --silent --show-error --location "$INPUT_URL" -o private/Say_V137.glb
+          python say/v138/preflight.py private/Say_V137.glb > preflight.json
+      - name: Upload non-model preflight evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: say-v138-preflight
+          path: preflight.json
